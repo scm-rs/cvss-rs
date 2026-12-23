@@ -172,3 +172,29 @@ fn test_real_cve_full(
 fn test_real_cve_base_only(#[case] vector: &str, #[case] expected_base: f64) {
     assert_v2_scores(vector, expected_base, None, None);
 }
+
+// Products such as 9.0 * 0.95 are 8.549999999999999 in floating point, but the
+// specification's round_to_1_decimal rounds the exact value 8.55 up to 8.6.
+#[rstest]
+#[case::exploit_functional("AV:N/AC:L/Au:N/C:P/I:P/A:C/E:F/RL:ND/RC:ND", 9.0, 8.6)]
+#[case::report_confidence_unconfirmed("AV:N/AC:M/Au:N/C:P/I:C/A:C/E:H/RL:ND/RC:UR", 9.0, 8.6)]
+fn test_temporal_score_rounds_half_up(
+    #[case] vector: &str,
+    #[case] expected_base: f64,
+    #[case] expected_temporal: f64,
+) {
+    assert_v2_scores(vector, expected_base, Some(expected_temporal), None);
+}
+
+#[rstest]
+// A low adjusted impact drives the adjusted base score below zero: scores are never negative.
+#[case::negative_adjusted_score("AV:L/AC:H/Au:M/C:N/I:N/A:P/CDP:N/TD:L/CR:ND/IR:L/AR:L", 0.8, 0.0)]
+// An exact tie in the environmental score rounds up.
+#[case::environmental_tie("AV:L/AC:M/Au:S/C:C/I:C/A:P/CDP:ND/TD:M/CR:M/IR:H/AR:M", 6.2, 5.0)]
+fn test_environmental_score_is_clamped_and_rounded(
+    #[case] vector: &str,
+    #[case] expected_base: f64,
+    #[case] expected_environmental: f64,
+) {
+    assert_v2_scores(vector, expected_base, None, Some(expected_environmental));
+}

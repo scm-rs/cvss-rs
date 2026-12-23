@@ -382,8 +382,15 @@ impl_defined!(
     SecurityRequirement,
 );
 
+/// Rounds half away from zero to one decimal place, as the CVSS v2 specification's
+/// `round_to_1_decimal` does.
+///
+/// Products such as `9.0 * 0.95` come out just below the exact value
+/// (`8.549999999999999`), which a plain `(x * 10.0).round()` would round down. The
+/// value is first rounded to six decimals to drop that noise.
 fn round_to_first_decimal(value: f64) -> f64 {
-    (value * 10.0).round() / 10.0
+    let denoised = (value * 1_000_000.0).round() / 1_000_000.0;
+    (denoised * 10.0).round() / 10.0
 }
 
 enum ImpactKind {
@@ -585,8 +592,9 @@ impl CvssV2 {
         // calculate environmental score
         let environmental_score = (adjusted_temporal + (10.0 - adjusted_temporal) * cdp) * td;
 
-        // round to 1 decimal place
-        Some(round_to_first_decimal(environmental_score))
+        // round to 1 decimal place; a very low adjusted impact can drive the
+        // adjusted base score below zero, but scores are never negative
+        Some(round_to_first_decimal(environmental_score).max(0.0))
     }
 }
 
