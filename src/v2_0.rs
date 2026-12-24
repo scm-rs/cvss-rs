@@ -382,8 +382,18 @@ impl_defined!(
     SecurityRequirement,
 );
 
+/// Rounds half away from zero to one decimal place, as the CVSS v2 specification's
+/// `round_to_1_decimal` does.
+///
+/// Products such as `9.0 * 0.95` come out just below the exact value
+/// (`8.549999999999999`), which a plain `(x * 10.0).round()` would round down. The
+/// scaled value is nudged away from zero by far more than that representation error
+/// (about 1e-14 here) but far less than any real gap between two scores.
 fn round_to_first_decimal(value: f64) -> f64 {
-    (value * 10.0).round() / 10.0
+    let scaled = value * 10.0;
+    let rounded = (scaled + 1e-9_f64.copysign(scaled)).round() / 10.0;
+    // A score of zero is plain zero, never `-0.0` (which serializes as "-0.0").
+    if rounded == 0.0 { 0.0 } else { rounded }
 }
 
 enum ImpactKind {
@@ -585,8 +595,9 @@ impl CvssV2 {
         // calculate environmental score
         let environmental_score = (adjusted_temporal + (10.0 - adjusted_temporal) * cdp) * td;
 
-        // round to 1 decimal place
-        Some(round_to_first_decimal(environmental_score))
+        // round to 1 decimal place; a very low adjusted impact can drive the
+        // adjusted base score below zero, but scores are never negative
+        Some(round_to_first_decimal(environmental_score).max(0.0))
     }
 }
 
