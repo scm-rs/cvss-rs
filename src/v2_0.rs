@@ -387,10 +387,13 @@ impl_defined!(
 ///
 /// Products such as `9.0 * 0.95` come out just below the exact value
 /// (`8.549999999999999`), which a plain `(x * 10.0).round()` would round down. The
-/// value is first rounded to six decimals to drop that noise.
+/// scaled value is nudged away from zero by far more than that representation error
+/// (about 1e-14 here) but far less than any real gap between two scores.
 fn round_to_first_decimal(value: f64) -> f64 {
-    let denoised = (value * 1_000_000.0).round() / 1_000_000.0;
-    (denoised * 10.0).round() / 10.0
+    let scaled = value * 10.0;
+    let rounded = (scaled + 1e-9_f64.copysign(scaled)).round() / 10.0;
+    // A score of zero is plain zero, never `-0.0` (which serializes as "-0.0").
+    if rounded == 0.0 { 0.0 } else { rounded }
 }
 
 enum ImpactKind {

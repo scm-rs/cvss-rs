@@ -198,3 +198,20 @@ fn test_environmental_score_is_clamped_and_rounded(
 ) {
     assert_v2_scores(vector, expected_base, None, Some(expected_environmental));
 }
+
+#[test]
+fn test_zero_impact_scores_are_positive_zero() {
+    // No impact at all: the score is exactly zero, and must not be negative zero.
+    let cvss = CvssV2::from_str("AV:L/AC:H/Au:M/C:N/I:N/A:N/E:U/RL:OF/RC:UC").unwrap();
+    for score in [
+        cvss.calculated_base_score().unwrap(),
+        cvss.calculated_temporal_score().unwrap(),
+        cvss.calculated_environmental_score().unwrap(),
+    ] {
+        assert_eq!(score, 0.0);
+        assert!(
+            score.is_sign_positive(),
+            "score is negative zero: {score:?}"
+        );
+    }
+}
